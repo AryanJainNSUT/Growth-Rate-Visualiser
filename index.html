@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Growth Rate Visual Plotter</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to bottom right, #ffffff, #f8fafc);
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 {
+      text-align: center;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    .controls div {
+      flex: 1;
+      min-width: 220px;
+    }
+    input[type="text"], input[type="number"], input[type="range"] {
+      width: 100%;
+      padding: 5px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      padding: 8px 12px;
+      background-color: #1e293b;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    canvas {
+      margin-top: 30px;
+      width: 100% !important;
+      height: 500px !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Growth Rate Visual Plotter</h1>
+    <p>Compare functions like <code>n</code>, <code>n*Math.log(n)</code>, <code>Math.pow(n,2)</code>, <code>Math.pow(2,n)</code>, etc.</p>
+
+    <div class="controls">
+      <div>
+        <label>Custom Expression (use <code>n</code> and Math.*)</label>
+        <input type="text" id="exprInput" value="n*Math.log(n)" />
+      </div>
+      <div>
+        <label>n Min</label>
+        <input type="number" id="nMin" value="1" />
+      </div>
+      <div>
+        <label>n Max</label>
+        <input type="number" id="nMax" value="100" />
+      </div>
+      <div>
+        <label>Points</label>
+        <input type="range" id="points" min="10" max="1000" value="200" />
+        <span id="pointLabel">200</span>
+      </div>
+      <div style="align-self:end;">
+        <button onclick="updateChart()">Plot</button>
+      </div>
+    </div>
+
+    <canvas id="chart"></canvas>
+  </div>
+
+  <script>
+    const ctx = document.getElementById('chart').getContext('2d');
+
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: []
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'top' },
+          tooltip: { mode: 'index', intersect: false }
+        },
+        interaction: { mode: 'nearest', axis: 'x', intersect: false },
+        scales: {
+          x: {
+            title: { display: true, text: 'n' }
+          },
+          y: {
+            title: { display: true, text: 'Value' },
+            type: 'logarithmic', // make curves more distinguishable
+            min: 0.1,
+            ticks: {
+              callback: function(value) {
+                return value.toExponential ? value.toExponential(1) : value;
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const presets = [
+      { label: 'n', expr: 'n' },
+      { label: 'n log n', expr: 'n*Math.log(n)' },
+      { label: 'n²', expr: 'Math.pow(n,2)' },
+      { label: '2ⁿ', expr: 'Math.pow(2,n)' },
+      { label: 'log n', expr: 'Math.log(n)' },
+      { label: '√n', expr: 'Math.sqrt(n)' }
+    ];
+
+    document.getElementById('points').addEventListener('input', e => {
+      document.getElementById('pointLabel').innerText = e.target.value;
+    });
+
+    function safeEval(expr, n) {
+      try {
+        return Function('n', `return ${expr}`)(n);
+      } catch {
+        return null;
+      }
+    }
+
+    function updateChart() {
+      const expr = document.getElementById('exprInput').value;
+      const nMin = parseFloat(document.getElementById('nMin').value);
+      const nMax = parseFloat(document.getElementById('nMax').value);
+      const points = parseInt(document.getElementById('points').value);
+
+      const data = [];
+      const labels = [];
+      for (let i = 0; i <= points; i++) {
+        const n = nMin + (i / points) * (nMax - nMin);
+        const y = safeEval(expr, n);
+        if (isFinite(y) && y > 0) {
+          data.push(y);
+          labels.push(n.toFixed(2));
+        }
+      }
+
+      const colors = ['#2563eb', '#f97316', '#16a34a', '#dc2626', '#9333ea', '#8b5cf6'];
+
+      chart.data.labels = labels;
+      chart.data.datasets = [];
+
+      presets.forEach((f, i) => {
+        const arr = [];
+        for (let j = 0; j <= points; j++) {
+          const n = nMin + (j / points) * (nMax - nMin);
+          const val = safeEval(f.expr, n);
+          arr.push(isFinite(val) && val > 0 ? val : null);
+        }
+        chart.data.datasets.push({
+          label: f.label,
+          data: arr,
+          borderColor: colors[i % colors.length],
+          fill: false,
+          tension: 0.4 // smoother curves
+        });
+      });
+
+      chart.data.datasets.push({
+        label: 'Custom: ' + expr,
+        data,
+        borderColor: '#000',
+        borderDash: [5,5],
+        fill: false,
+        tension: 0.4
+      });
+
+      chart.update();
+    }
+
+    updateChart();
+  </script>
+</body>
+</html>
